@@ -1,0 +1,81 @@
+```html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Công cụ Gộp Link Tự Động</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 40px; background: #f8fafc; }
+        .card { max-width: 500px; margin: auto; background: white; padding: 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); text-align: center; }
+        h2 { color: #1e293b; margin-bottom: 20px; }
+        .upload-btn { background: #6366f1; color: white; padding: 12px 24px; border-radius: 8px; cursor: pointer; display: inline-block; font-weight: bold; }
+        input { display: none; }
+        #status { margin-top: 20px; font-weight: 500; color: #475569; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Công cụ Gộp Link vào File Mẫu</h2>
+        <p style="color: #64748b; margin-bottom: 25px;">Tự động gom nhóm, sắp xếp và dán vào file mẫu cố định.</p>
+        
+        <label class="upload-btn">
+            Tải file dữ liệu gốc (.csv/.xlsx)
+            <input type="file" id="fileInput" onchange="process()">
+        </label>
+        
+        <div id="status">Vui lòng chọn file dữ liệu của bạn...</div>
+    </div>
+
+    <script>
+        async function process() {
+            const fileInput = document.getElementById('fileInput');
+            if (!fileInput.files.length) return;
+            const status = document.getElementById('status');
+            status.innerText = "Đang xử lý...";
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, {type: 'array'});
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rawData = XLSX.utils.sheet_to_json(sheet, {header: 1});
+
+                    // 1. Nhóm & Sắp xếp link từ file gốc
+                    const groups = {};
+                    for(let i=1; i<rawData.length; i++) {
+                        const row = rawData[i];
+                        if (!row || row.length < 4) continue;
+                        const link = String(row[3]).trim();
+                        if (!link.startsWith('http')) continue;
+                        const uid = link.split('/')[3] || "khac";
+                        if (!groups[uid]) groups[uid] = [];
+                        groups[uid].push(link);
+                    }
+                    const sorted = Object.keys(groups).sort((a,b) => groups[b].length - groups[a].length).flatMap(u => groups[u]);
+
+                    // 2. Tạo file mẫu cố định trong code
+                    const wbNew = XLSX.utils.book_new();
+                    const wsData = [["Danh sách link"]]; // Tiêu đề hàng 1
+                    sorted.forEach(link => wsData.push([link])); // Các link từ dòng 2
+                    
+                    const wsNew = XLSX.utils.aoa_to_sheet(wsData);
+                    XLSX.utils.book_append_sheet(wbNew, wsNew, "Danh sách link");
+
+                    // 3. Tải về
+                    XLSX.writeFile(wbNew, "Ket_Qua_Hoan_Thien.xlsx");
+                    status.innerText = "Xử lý thành công! Đang tải về...";
+                } catch (err) {
+                    status.innerText = "Lỗi: " + err.message;
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+    </script>
+</body>
+</html>
+
+```
